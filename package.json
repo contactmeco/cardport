@@ -1,7 +1,7 @@
 {
   "name": "cardport",
-  "version": "1.0.0",
-  "description": "Move your own links and contact cards between apps, entirely on your device.",
+  "version": "1.1.0",
+  "description": "Extract public profile links and convert contact cards locally, with optional Firecrawl and Exa imports.",
   "type": "module",
   "private": true,
   "license": "MIT",

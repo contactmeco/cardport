@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="x-dns-prefetch-control" content="off">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__JS_HASH__'; style-src 'sha256-__CSS_HASH__'; font-src data:; img-src data: blob:; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; __POLICY__; style-src 'sha256-__CSS_HASH__'; font-src data:; img-src data: blob:; form-action 'none'; base-uri 'none'">
   <meta name="theme-color" content="#fffaf1">
-  <meta name="description" content="Take your own links and contacts with you. Convert copied pages, exports and QR codes to CSV, vCard, JSON or HTML, entirely on your device.">
+  <meta name="description" content="Extract links from a public profile. Review your details and export them as CSV, vCard, JSON or HTML. Convert files locally or connect your own Firecrawl or Exa account.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='5' width='38' height='30' rx='5' fill='%23e8502f'/%3E%3Cpath d='M7 20h23m-9-9 9 9-9 9' fill='none' stroke='black' stroke-width='5'/%3E%3C/svg%3E">
   <title>CardPort — Move your links and contacts</title>
   <style>__CSS__</style>
@@ -34,9 +34,9 @@
         <a id="source" href="./cardport-source.zip" download="cardport-source.zip" rel="noreferrer">Source<span class="extra"> code</span></a>
         <a id="offline" class="button light compact" href="./index.html" download="cardport.html">
           <svg class="icon" aria-hidden="true"><use href="#save"/></svg>
-          <span><span class="extra">Download </span>offline app</span>
+          <span><span class="extra">Download </span>local app</span>
         </a>
-        <span id="local" hidden>Offline copy</span>
+        <span id="local" hidden>Local copy</span>
       </nav>
     </div>
   </header>
@@ -50,7 +50,7 @@
     <section id="start" class="split">
       <div class="intro">
         <h1 tabindex="-1">Move your links <br>&amp; contacts.</h1>
-        <p>Bring your own page from Linktree, Popl or another app. Pick what to keep and save it as CSV, vCard, JSON or HTML.</p>
+        <p>Bring your page from Linktree, Popl, Blinq, HiHello or your own site. Choose what to keep and save it as CSV, vCard, JSON or HTML.</p>
         <svg class="illustration" viewBox="0 0 450 165" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">
           <g transform="rotate(-12 93 80)">
             <rect x="24" y="21" width="150" height="98" rx="9" fill="#ffc6b8"/>
@@ -72,15 +72,20 @@
           </g>
           <path d="M219 6q0 17 18 17-18 0-18 18 0-18-18-18 18 0 18-17Zm68 101q0 21 22 21-22 0-22 22 0-22-22-22 22 0 22-21Z" fill="#ffc6b8"/>
         </svg>
-        <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg> Runs on your device. No sign-in or uploads.</p>
+        <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg> File conversion stays on your device.</p>
       </div>
       <div class="paper input-panel">
+        <div class="method" role="group" aria-label="Import method">
+          <button type="button" id="paste-mode" aria-pressed="true" aria-controls="paste-panel">Paste or upload</button>
+          <button type="button" id="web-mode" aria-pressed="false" aria-controls="web-panel">From a website</button>
+        </div>
+        <div id="paste-panel">
         <div class="line">
           <label for="input">Paste links or text</label>
           <button id="example" class="plain" type="button">Try an example</button>
         </div>
         <textarea id="input" rows="4" autocomplete="off" spellcheck="false" placeholder="https://example.com&#10;https://example.com/podcast" aria-describedby="paste-help"></textarea>
-        <p id="paste-help" class="hint">Copy the buttons on your own page, or paste their destinations. A profile URL imports just that link.</p>
+        <p id="paste-help" class="hint">Paste a list of links or the contents of a page. To extract links from a profile URL, choose <button id="open-web" type="button" class="plain">From a website</button>.</p>
         <div id="clipboard" hidden>
           <p class="hint" id="clipboard-message"></p>
           <button id="use-buttons" type="button" class="plain">Use the links behind the buttons</button>
@@ -96,6 +101,57 @@
           <span><strong>Choose a file</strong><span class="extra"> or drop it here</span></span>
           <span class="hint" id="formats">CSV, vCard, JSON, HTML, TXT <span>(2 MB)</span><br>QR image in PNG, JPG or WebP <span>(10 MB)</span></span>
         </button>
+        </div>
+        <div id="web-panel" hidden>
+          <h2>Import a public page</h2>
+          <p class="hint">Choose a page you’re allowed to export. Check the site’s terms before using an automated reader.</p>
+          <div class="readers" role="group" aria-label="Page reader">
+            <button type="button" data-reader="tab" aria-pressed="true">Open tab</button>
+            <button type="button" data-reader="firecrawl" aria-pressed="false">Firecrawl</button>
+            <button type="button" data-reader="exa" aria-pressed="false">Exa</button>
+          </div>
+          <div id="browser-read">
+            <p class="reader-lead">Read the links you can see.</p>
+            <p class="hint">Open the public page in Chrome or Edge and click the CardPort extension. Your links open here for review, including buttons that appear after the page loads.</p>
+            <div id="extension-install">
+              <a id="extension" href="./cardport-extension.zip" class="button" download="cardport-extension.zip"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> Download extension</a>
+              <details>
+                <summary>How to install from the ZIP</summary>
+                <ol>
+                  <li>Unzip the file. Open <code>chrome://extensions</code> or <code>edge://extensions</code>.</li>
+                  <li>Turn on Developer mode, choose <strong>Load unpacked</strong> and select the folder containing <code>manifest.json</code>.</li>
+                  <li>Open your public profile. In the browser’s extensions menu, choose <strong>CardPort</strong>.</li>
+                </ol>
+                <p class="hint">CardPort reads only the tab you choose. If you prefer, save the page as HTML and open it under Paste or upload.</p>
+              </details>
+            </div>
+          </div>
+          <div id="provider-read" hidden>
+            <div id="local-setup" hidden>
+              <p class="reader-lead">Use your own <span data-service></span> account.</p>
+              <p class="hint">Download CardPort and open the HTML file in your browser. Choose <strong>From a website → <span data-service></span></strong> to enter your key locally. This site never asks for your key.</p>
+              <a href="./index.html" id="download-provider" class="button" download="cardport.html"><svg class="icon" aria-hidden="true"><use href="#save"/></svg> Download local app</a>
+            </div>
+            <div id="api-reader" hidden></div>
+            <template id="api-fields">
+              <div class="line"><label for="page-url">Public profile URL</label><span id="page-host"></span></div>
+              <input id="page-url" type="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://linktr.ee/yourname" maxlength="2048">
+              <div class="line key-label">
+                <label for="api-key"><span data-service></span> API key</label>
+                <a id="get-key" target="_blank" rel="noreferrer">Get a key <svg class="icon" aria-hidden="true"><use href="#open"/></svg></a>
+              </div>
+              <input type="password" id="api-key" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" maxlength="1024" aria-describedby="api-policy">
+              <p class="hint" id="api-policy">One request sends the URL and key directly to <span data-service></span>. Your provider may charge you. CardPort clears the key after each request.</p>
+              <button type="button" class="button" id="read-page">Read with Firecrawl</button>
+            </template>
+          </div>
+          <details id="cli-help">
+            <summary>Use the command line</summary>
+            <p class="hint">Download the source and run this inside its folder with Node.js 18 or newer. Replace the sample URL with yours.</p>
+            <pre id="cli-example"></pre>
+            <p class="hint" id="cli-env"></p>
+          </details>
+        </div>
         <div role="status" class="notice" id="import-status"></div>
       </div>
     </section>
@@ -104,6 +160,7 @@
         <h1 tabindex="-1">Choose what to keep.</h1>
         <button class="plain reset" type="button">Start over</button>
       </div>
+      <p id="origin" hidden></p>
       <div class="notice" id="warnings" role="status"></div>
       <div class="batch" id="batch" hidden>
         <details id="card-chooser">
@@ -208,7 +265,7 @@
       <h3>Contacts and QR codes</h3>
       <p>Use an export you have permission to move. Choose a UTF-8 file with up to 500 cards, or paste a screenshot of one QR code. A QR code that points to a website gives you only that address.</p>
       <h3>Where your data goes</h3>
-      <p>CardPort never visits your links, uploads your files or records analytics. It keeps this session in memory. Download your work before closing the tab. Start over to clear the draft. Your downloads and clipboard stay under your control.</p>
+      <p>File, paste, QR and extension imports run locally. The extension reads the page you choose. In the downloaded app, only choosing a provider and pressing its read button sends the public URL and key to that provider. You can convert files offline. CardPort records no analytics. Start over to clear your draft.</p>
     </section>
     <pre id="notices" hidden>__LICENSES__</pre>
   </dialog>
@@ -236,6 +293,6 @@
       <label>URL<input type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" class="href"></label>
     </div>
   </template>
-  <script>__JS__</script>
+  __SCRIPT__
 </body>
 </html>

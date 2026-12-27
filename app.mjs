@@ -8,6 +8,7 @@ import {
   normalizeUrl,
 } from "./core.mjs"
 import { decodeQr, QR_ACCEPT } from "./qr.mjs"
+import { setupWebReader } from "./web-reader.mjs"
 
 const byId = (id) => document.getElementById(id)
 const el = (tag, text = "") => {
@@ -28,7 +29,10 @@ function show(id) {
   window.scrollTo(0, 0)
 }
 
-if (location.protocol === "file:") {
+if (
+  location.protocol === "file:" ||
+  location.protocol === "chrome-extension:"
+) {
   byId("offline").hidden = true
   byId("local").hidden = false
   const source = byId("source")
@@ -42,6 +46,7 @@ if (location.protocol === "file:") {
   // contact, tracking parameter or fragment in the destination address.
   byId("source").href = "/cardport/cardport-source.zip"
   byId("offline").href = "/cardport/index.html"
+  byId("extension").href = "/cardport/cardport-extension.zip"
   byId("switch").href = "/switch"
   byId("handoff-help").textContent =
     "Paste the CSV on the next page. Nothing is sent automatically."
@@ -83,7 +88,7 @@ function reportImport(message) {
   status.scrollIntoView({ block: "nearest" })
 }
 
-function importResult({ cards, warnings }) {
+function importResult({ cards, warnings, source }, method) {
   const notes = [...new Set(warnings)].join(" ")
   if (!cards.length) {
     reportImport(
@@ -93,6 +98,11 @@ function importResult({ cards, warnings }) {
   }
   forgetPaste()
   input.value = ""
+  const origin = byId("origin")
+  origin.hidden = !source
+  origin.textContent = source
+    ? [source.provider, source.url, method].filter(Boolean).join(" · ")
+    : ""
   drafts = cards.map((card) => ({
     ...card,
     keep: true,
@@ -172,7 +182,8 @@ picker.onchange = () => {
 document.addEventListener("dragover", (event) => {
   if (!event.dataTransfer.types.includes("Files")) return
   event.preventDefault()
-  if (!byId("start").hidden) choose.classList.add("drag")
+  if (!byId("start").hidden && !byId("paste-panel").hidden)
+    choose.classList.add("drag")
 })
 document.addEventListener("dragleave", (event) => {
   if (!event.relatedTarget) choose.classList.remove("drag")
@@ -181,7 +192,8 @@ document.addEventListener("drop", (event) => {
   choose.classList.remove("drag")
   if (!event.dataTransfer.files.length) return
   event.preventDefault()
-  if (!byId("start").hidden) readFile(event.dataTransfer.files)
+  if (!byId("start").hidden && !byId("paste-panel").hidden)
+    readFile(event.dataTransfer.files)
 })
 
 async function readFile(files) {
@@ -213,6 +225,8 @@ async function readFile(files) {
   }
   const controls = [
     choose,
+    byId("web-mode"),
+    byId("open-web"),
     input,
     byId("example"),
     byId("review-text"),
@@ -667,5 +681,9 @@ byId("clear").onclick = () => {
   }
   byId("invalid").textContent = ""
   byId("warnings").textContent = ""
+  byId("origin").textContent = ""
+  resetReader()
   show("start")
 }
+
+const resetReader = setupWebReader({ importResult, reportImport })

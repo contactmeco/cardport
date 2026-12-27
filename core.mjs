@@ -118,7 +118,8 @@ function detectFormat(text) {
 
 const readers = { text: readText, csv: readCsv, vcf: readVcards, json: readJson, html: readHtml }
 
-export function parseImport(input, format = 'auto') {
+export function parseImport(input, format = 'auto', options = {}) {
+  const page = { sourceUrl: options?.sourceUrl, extraLinks: options?.extraLinks }
   const issues = new Map()
   const cards = []
   function warn(message) {
@@ -134,7 +135,7 @@ export function parseImport(input, format = 'auto') {
     if (!Object.hasOwn(readers, type)) {
       warn('Unsupported input format.')
     } else {
-      for (const raw of readers[type](text, warn)) {
+      for (const raw of readers[type](text, warn, page)) {
         if (cards.length >= LIMITS.cards) {
           warn('Kept the first ' + LIMITS.cards + ' cards. Split the file to import more.')
           break
@@ -151,7 +152,7 @@ export function parseImport(input, format = 'auto') {
     }
   }
   const warnings = Array.from(issues, ([message, count]) => count > 1 ? message + ' (' + count + ' times)' : message)
-  return { cards, warnings }
+  return page.source && cards.length ? { cards, warnings, source: page.source } : { cards, warnings }
 }
 
 export function exportCards(cards, format) {
@@ -624,8 +625,8 @@ function writeVcard(card) {
 }
 
 // Treat saved pages as data. In particular, even a detached browser document
-// can load remote resources. This tokenizer never constructs a DOM, resolves
-// relative paths, evaluates script, or reuses source markup in an export.
+// can load remote resources. This tokenizer never constructs a DOM, evaluates
+// script, follows links, or reuses imported markup in an export.
 const entities = new Map(Object.entries({
   amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', ndash: '–', mdash: '—',
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', hellip: '…', middot: '·', bull: '•',
@@ -669,92 +670,327 @@ function* htmlTokens(html) {
     if (!tag) continue
     const closing = Boolean(tag[1])
     const name = tag[2].toLowerCase()
-    if (!closing && /^(?:script|style|noscript|template|iframe|object|textarea|svg|canvas)$/.test(name)) {
-      const close = new RegExp('</' + name + '\\s*>', 'ig')
-      close.lastIndex = offset
-      if (!close.exec(html)) break
-      offset = close.lastIndex
-      continue
-    }
     const attrs = Object.create(null)
     attr.lastIndex = tag[0].length
     let item
     while ((item = attr.exec(token))) {
       attrs[item[1].toLowerCase()] ??= decodeHtml(item[2] ?? item[3] ?? item[4] ?? '')
     }
-    yield { name, attrs, closing }
+    if (!closing && /^(?:script|style|noscript|iframe|textarea|svg|xmp)$/.test(name)) {
+      let raw = ''
+      if (!(name === 'svg' && token.endsWith('/'))) {
+        const close = new RegExp('</' + name + '\\s*>', 'ig')
+        close.lastIndex = offset
+        const match = close.exec(html)
+        if (!match) break
+        raw = html.slice(offset, match.index)
+        offset = close.lastIndex
+      }
+      if (name === 'script' || name === 'svg') yield { name, attrs, raw }
+    } else yield { name, attrs, closing }
   }
 }
 
-function* readHtml(html, warn) {
+// Match host boundaries, never a path, query or string that merely contains
+// a platform's name. A tr.ee short link is a destination, not a Linktree page.
+const providerHosts = {
+  Linktree: ['linktr.ee', 'linktree.com'],
+  Popl: ['poplme.co', 'popl.co'],
+  Blinq: ['blinq.me'],
+  HiHello: ['hihello.me', 'hihello.com'],
+}
+const hostMatches = (host, root) => host === root || host.endsWith('.' + root)
+
+export function profileProvider(value) {
+  const href = normalizeUrl(value)
+  if (!href) return 'Website'
+  const host = new URL(href).hostname.replace(/\.$/, '')
+  for (const [provider, roots] of Object.entries(providerHosts)) {
+    if (roots.some(root => hostMatches(host, root))) return provider
+  }
+  return 'Website'
+}
+
+function pageAddress(value) {
+  return /^https?:\/\//i.test(plain(value)) ? normalizeUrl(value) : ''
+}
+
+// Only the caller's explicit source can supply a base. A saved page's
+// canonical URL and Open Graph properties are hints, never resolution rules.
+function destination(raw, base) {
+  if (/^https?:\/\//i.test(raw)) return normalizeUrl(raw)
+  if (!base || !raw || raw.startsWith('#') || raw.startsWith('///') ||
+      /^[a-z][\w+.-]*:/i.test(raw) || forbidden.test(raw) || /[\s\\<>"\uFFFD]/u.test(raw)) return ''
+  try {
+    return normalizeUrl(new URL(raw, base).href)
+  } catch {
+    return ''
+  }
+}
+
+const socialHosts = {
+  'instagram.com': 'Instagram', 'facebook.com': 'Facebook', 'linkedin.com': 'LinkedIn',
+  'x.com': 'X', 'twitter.com': 'Twitter', 'youtube.com': 'YouTube', 'youtu.be': 'YouTube',
+  'tiktok.com': 'TikTok', 'threads.net': 'Threads', 'threads.com': 'Threads',
+  'wa.me': 'WhatsApp', 'whatsapp.com': 'WhatsApp', 't.me': 'Telegram',
+  'github.com': 'GitHub', 'pinterest.com': 'Pinterest', 'twitch.tv': 'Twitch',
+  'spotify.com': 'Spotify', 'soundcloud.com': 'SoundCloud', 'bsky.app': 'Bluesky',
+}
+function socialLabel(host) {
+  for (const root of Object.keys(socialHosts)) if (hostMatches(host, root)) return socialHosts[root]
+  return ''
+}
+
+function profileControl(url, label, provider, social) {
+  const { href, hostname: host, pathname: path } = url
+  if (social && /^\/(?:intent|share|sharing|sharer(?:\.php)?|shareArticle)(?:\/|$)/i.test(path)) return true
+  if (social === 'WhatsApp' && /^\/(?:send\/?)?$/.test(path) && url.searchParams.has('text') && !url.searchParams.has('phone')) return true
+  if (host === 'poplco.app.link' || /\.(?:vcf|vcard)$/i.test(path)) return true
+  if (social && /^\/(?:linktree|linktr\.ee|poplco|blinq|hihello)\/?$/i.test(path)) return true
+  if (/^(?:save|download|add|exchange|share) (?:my |this |your )?(?:contact|card|vcard|details)(?: info)?$/i.test(label)) return true
+  if (/^(?:get|join|create|make|powered by|created with|download)\b.*\b(?:linktree|popl|blinq|hihello)\b/i.test(label)) return true
+  if (profileProvider(href) !== provider) return false
+  return /^\/(?:$|(?:s|help|support|register|signup|sign-up|login|signin|privacy|terms|report|download|app|pages|pricing|create)(?:[\/-]|$))/i.test(path) ||
+    /^(?:support|help|app|admin|dashboard)\./i.test(host) ||
+    /^(?:privacy|terms|cookies?|report|sign up|log in|create (?:a|your) card)\b/i.test(label)
+}
+
+const asList = value => value == null ? [] : Array.isArray(value) ? value : [value]
+const schemaType = (node, type) => asList(node?.['@type']).some(value =>
+  typeof value === 'string' && value.replace(/^https?:\/\/schema\.org\//i, '') === type)
+
+// Read public JSON-LD only, never hydration state. Follow @id references
+// inside this document one hop. Do not walk publishers, authors or employees.
+function profilePerson(nodes) {
+  const byId = new Map()
+  for (const node of nodes) if (plain(node['@id'])) byId.set(node['@id'], node)
+  const dereference = item => byId.get(item?.['@id'] || item) || item
+  const main = nodes.filter(node => !node['@type'] || schemaType(node, 'ProfilePage') || schemaType(node, 'WebPage'))
+    .flatMap(node => asList(node.mainEntity)).map(dereference)
+  const people = [...new Set((main.length ? main : nodes).filter(node => schemaType(node, 'Person')))]
+  if (people.length !== 1) return
+  const person = people[0]
+  const employer = dereference(asList(person.worksFor)[0])
+  const location = dereference(person.homeLocation || person.address)
+  return {
+    name: plain(person.name) || [plain(person.givenName), plain(person.familyName)].filter(Boolean).join(' '),
+    headline: plain(person.jobTitle),
+    company: plain(employer?.name) || plain(employer),
+    bio: plain(person.description),
+    location: plain(location?.name) || [plain(location?.addressLocality), plain(location?.addressRegion)].filter(Boolean).join(', '),
+    email: plain(asList(person.email)[0]),
+    phone: plain(asList(person.telephone)[0]),
+    urls: [...asList(person.url), ...asList(person.sameAs)].filter(url => plain(url)),
+  }
+}
+
+function profileTitle(value, provider) {
+  let title = plain(value).replace(/\s+/g, ' ')
+  if (provider === 'Website') return { name: title }
+  const parts = title.split(/ [|·–—-] /)
+  if (parts[0].toLowerCase() === provider.toLowerCase()) parts.shift()
+  if (parts.at(-1)?.toLowerCase() === provider.toLowerCase()) parts.pop()
+  title = (provider === 'Linktree' ? parts[0] || '' : parts.join(' - '))
+    .replace(/(?:['’]s)?\s+(?:digital )?business card$/i, '').trim()
+  if (provider === 'Popl') {
+    const [name, headline, company] = title.split(' - ')
+    return { name, headline, company }
+  }
+  return { name: title }
+}
+
+const voidElement = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/
+function hiddenElement(name, attrs) {
+  return /^(?:template|canvas|object|form|dialog)$/.test(name) ||
+    /(?:^|\s)(?:hidden|is-hidden|d-none)(?:\s|$)/.test(attrs.class) ||
+    /^(?:dialog|alertdialog)$/i.test(attrs.role) ||
+    'hidden' in attrs || 'inert' in attrs || /^true$/i.test(attrs['aria-hidden']) ||
+    /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?)\s*(?:!important\s*)?(?:;|$)/i.test(attrs.style)
+}
+
+const semanticFields = new Map([
+  ['jobTitle', 'headline'], ['worksFor', 'company'], ['description', 'bio'],
+  ['addressLocality', 'location'], ['email', 'email'], ['telephone', 'phone'],
+  ['p-name', 'name'], ['p-org', 'company'], ['p-job-title', 'headline'],
+  ['p-locality', 'location'], ['p-note', 'bio'], ['p-tel', 'phone'], ['u-email', 'email'],
+])
+
+// Keep semantic fields scoped. An employer, publisher or unrelated
+// organisation called "name" is not the display name of a person.
+function semanticField(attrs, scope) {
+  if (!scope) return ''
+  const prop = attrs.itemprop
+  if (prop === 'name') return scope === 'person' ? 'name' : 'company'
+  if (scope !== 'person') return ''
+  return semanticFields.get(prop) || (attrs.class || '').split(/\s+/).map(key => semanticFields.get(key)).find(Boolean)
+}
+
+function* readHtml(html, warn, page) {
   let card = emptyCard()
+  const base = pageAddress(page.sourceUrl)
+  const meta = Object.create(null)
+  const nodes = []
+  const stack = []
+  const links = []
   let title = ''
+  let canonical = ''
   let heading = ''
   let capture
   let native = false
+
   function finish() {
     if (!capture) return
-    const { name, attrs, parts, alt } = capture
+    const { name, attrs, parts, alt, field, chrome, button } = capture
     const text = parts.join('').trim()
     const visible = text.replace(/\s+/g, ' ')
     capture = undefined
-    const field = attrs['data-cardport-field']
-    if (native && FIELDS.includes(field)) {
-      card[field] = text
-    } else if (name === 'a') {
-      const href = plain(attrs.href)
+    if (native && FIELDS.includes(attrs['data-cardport-field'])) {
+      card[attrs['data-cardport-field']] = text
+    } else if (name === 'a' || button) {
+      const href = plain(attrs.href || button)
       if (!href || href.startsWith('#')) return
-      if (/^(mailto|tel):/i.test(href)) {
-        const key = /^tel:/i.test(href) ? 'phone' : 'email'
-        try {
-          card[key] ||= decodeURIComponent(href.split('?', 1)[0])
-        } catch {
-          warn('Skipped a malformed contact link.')
-        }
-      } else if (/^https?:\/\//i.test(href)) {
-        card.links.push({
-          href,
-          label: (native ? text : visible) || attrs['aria-label'] || attrs.title || alt,
-          heading: attrs['data-cardport-heading'] ?? heading,
-        })
-      } else warn('Skipped a relative or unsupported link in the saved page.')
+      const label = (native ? text : visible) || attrs['aria-label'] || attrs.title || alt || ''
+      const group = attrs['data-cardport-heading'] ?? (chrome ? '' : heading)
+      if (native) card.links.push({ href, label, heading: group })
+      else links.push({ href, label, heading: group, chrome, button })
+    } else if (!chrome && field) {
+      card[field] ||= attrs.content || visible
     } else if (name === 'title') title ||= visible
-    else if (name === 'h1') {
+    else if (name === 'h1' && !chrome) {
       if (!native) card.name ||= visible
-    } else if (/^h[2-6]$/.test(name)) heading = visible
+    } else if (/^h[2-6]$/.test(name) && !chrome) heading = visible
   }
 
   for (const token of htmlTokens(html)) {
     const { name, attrs, closing, text } = token
+    const parent = stack[stack.length - 1]
     if (text != null) {
-      if (capture) capture.parts.push(text)
-    } else if (closing) {
-      if (capture?.name === name) finish()
-      if (name === 'article' && native) {
-        finish()
+      if (capture && !parent?.hidden) capture.parts.push(text)
+      continue
+    }
+    if (closing) {
+      let i = stack.length - 1
+      while (i >= 0 && stack[i].name !== name) i--
+      if (i < 0) continue
+      if (capture && capture.depth > i) finish()
+      if (native && name === 'article' && stack[i].article) {
         yield card
         card = emptyCard()
         heading = ''
       }
-    } else if (name === 'article' && Object.hasOwn(attrs, 'data-cardport')) {
+      stack.length = i
+      continue
+    }
+    const hidden = parent?.hidden || hiddenElement(name, attrs)
+    const chrome = parent?.chrome || /^(nav|aside|footer)$/.test(name) ||
+      /^(navigation|contentinfo|menu)$/i.test(attrs.role)
+    let scope = parent?.scope
+    if (/\/Person\/?$/i.test(attrs.itemtype) || /(?:^|\s)h-card(?:\s|$)/.test(attrs.class)) scope = 'person'
+    else if (/\/Organization\/?$/i.test(attrs.itemtype)) scope = scope === 'person' ? 'employer' : ''
+    const article = name === 'article' && 'data-cardport' in attrs && !hidden
+    const leaf = voidElement.test(name) || token.raw != null
+    if (!leaf) {
+      if (stack.length >= 256) {
+        warn('Stopped reading excessively nested HTML.')
+        break
+      }
+      stack.push({ name, hidden, chrome, scope, article })
+    }
+    if (hidden) continue
+    if (article) {
       finish()
       if (hasContent(card)) yield card
       native = true
       card = emptyCard()
       heading = ''
-    } else if (name === 'meta' && !native && attrs.name?.toLowerCase() === 'description') {
-      card.bio ||= attrs.content || ''
-    } else if (capture && name === 'img') {
-      capture.alt ||= attrs.alt
+    } else if (name === 'script' && !native && !chrome && !('src' in attrs) &&
+        /^application\/ld\+json(?:\s*;|$)/i.test(plain(attrs.type))) {
+      try {
+        for (const entry of asList(JSON.parse(token.raw)).filter(object)) {
+          nodes.push(entry)
+          for (const node of asList(entry['@graph'])) if (object(node)) nodes.push(node)
+        }
+      } catch {
+        warn('Skipped unreadable structured profile data.')
+      }
+    } else if (name === 'link' && !native && /(?:^|\s)canonical(?:\s|$)/i.test(attrs.rel)) {
+      canonical ||= pageAddress(attrs.href)
+    } else if (name === 'meta' && !native) {
+      const key = plain(attrs.property || attrs.name).toLowerCase()
+      if (key) meta[key] ||= plain(attrs.content)
+      const field = semanticField(attrs, scope)
+      if (field && !chrome) card[field] ||= plain(attrs.content)
+    } else if (capture && (name === 'img' || name === 'svg')) {
+      const icon = name === 'svg' && /<title>([^<]{1,256})<\/title>/i.exec(token.raw)
+      capture.alt ||= attrs.alt || attrs['aria-label'] || attrs.title || (icon && decodeHtml(icon[1]))
     } else if (capture && name === 'br') {
       capture.parts.push('\n')
-    } else if (name === 'a' || (!capture && (/^(h[1-6]|title)$/.test(name) || attrs['data-cardport-field']))) {
-      finish()
-      capture = { name, attrs, parts: [] }
+    } else if (!leaf) {
+      const button = (name === 'button' || /^(link|button)$/.test(attrs.role) || name === 'a' ||
+        /^(?:LinkButton|SocialIcon)$/i.test(attrs['data-testid'])) &&
+        !attrs.href && (attrs['data-href'] || attrs['data-url'] || attrs['data-link-url'])
+      const field = semanticField(attrs, scope)
+      if (name === 'a' || button || (!capture && (field || /^(h[1-6]|title)$/.test(name) || attrs['data-cardport-field']))) {
+        finish()
+        capture = { name, attrs, field, button, chrome, parts: [], depth: stack.length }
+      }
     }
   }
   finish()
-  if (!native && hasContent(card)) card.name ||= title
+  if (!native) {
+    const original = base || canonical || pageAddress(meta['og:url'])
+    const url = original.split(/[?#]/, 1)[0]
+    const provider = profileProvider(url)
+    if (url) page.source = { url, provider }
+    const person = profilePerson(nodes)
+    const identity = profileTitle(meta['og:title'] || meta['twitter:title'] || title, provider)
+    const named = [meta['profile:first_name'], meta['profile:last_name']].filter(Boolean).join(' ')
+    if (person) {
+      for (const field of FIELDS) if (person[field]) card[field] = person[field]
+    }
+    card.bio ||= meta['og:description'] || meta.description || meta['twitter:description'] || ''
+    card.headline ||= identity.headline || ''
+    card.company ||= identity.company || ''
+    const visible = new Set()
+    const sourceOrigin = url && new URL(url).origin
+    if (Array.isArray(page.extraLinks)) {
+      for (const link of page.extraLinks.slice(0, LIMITS.links)) {
+        if (plain(link?.href)) links.push({ href: plain(link.href), label: plain(link.label), structured: true })
+      }
+    }
+    for (const href of person?.urls || []) links.push({ href, structured: true })
+    for (const candidate of links) {
+      const { href, label = '', chrome, button, structured } = candidate
+      if (button && provider === 'Website') continue
+      if (/^(mailto|tel):/i.test(href)) {
+        if (chrome) continue
+        const key = /^tel:/i.test(href) ? 'phone' : 'email'
+        try {
+          const address = decodeURIComponent(href.split('?', 1)[0])
+          if (!/^(?:mailto|tel):$/i.test(address)) card[key] ||= address
+        } catch {
+          warn('Skipped a malformed contact link.')
+        }
+        continue
+      }
+      const target = destination(href, base)
+      if (!target) {
+        if (!chrome) warn('Skipped a relative or unsupported link in the saved page.')
+        continue
+      }
+      if (target === original || target === url || (structured && visible.has(target))) continue
+      const address = new URL(target)
+      const social = socialLabel(address.hostname)
+      if (address.origin === sourceOrigin &&
+          (/^\/(?:auth|logout|login|signin|sign-in)(?:\/|$)/i.test(address.pathname) ||
+           (/\/vcard\/?$/i.test(address.pathname) && /^(?:save|download|add)\b/i.test(label)))) continue
+      if (chrome && url && !social) continue
+      if (provider !== 'Website' && profileControl(address, label, provider, social)) continue
+      visible.add(target)
+      card.links.push({ href: target, label: label || social, heading: candidate.heading })
+    }
+    if (named || hasContent(card) || (url && meta['og:title']) || provider !== 'Website') card.name ||= named || identity.name
+  }
   if (hasContent(card)) yield card
 }
 

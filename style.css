@@ -359,6 +359,97 @@ dialog {
   gap: 0 10px;
   margin-bottom: 10px;
 }
+.method,
+.readers {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.method {
+  margin: -2px 0 24px;
+  border-bottom: 2px solid var(--ink);
+}
+.method button {
+  min-height: 46px;
+  padding: 7px 4px;
+  font-size: clamp(15px, 1.5vw, 18px);
+  font-weight: 720;
+  border-radius: 4px 4px 0 0;
+}
+.method button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.readers {
+  border: var(--line);
+  border-radius: 5px;
+  margin-bottom: 20px;
+}
+.readers button {
+  border-radius: 0;
+  font-weight: 690;
+  font-size: clamp(14px, 1.45vw, 17px);
+}
+.readers button + button {
+  border-left: var(--line);
+}
+.readers button[aria-pressed="true"] {
+  background: var(--pink);
+}
+.reader-lead {
+  font-size: 20px;
+  font-weight: 720;
+}
+#web-panel .button {
+  width: 100%;
+}
+#web-panel .line {
+  margin-bottom: 6px;
+}
+#web-panel .key-label {
+  margin-top: 14px;
+}
+#web-panel label {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+#web-panel details {
+  margin-top: 12px;
+  font-size: 15px;
+}
+#web-panel details + details,
+#cli-help {
+  border-top: 1px solid #bcb8b3;
+}
+#web-panel li {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+#web-panel code,
+#cli-example {
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+#cli-example {
+  background: var(--cream);
+  border: 1px solid;
+  padding: 12px;
+}
+#page-host,
+#get-key {
+  font-size: 14px;
+  font-weight: 690;
+}
+#open-web {
+  min-height: auto;
+  text-align: left;
+}
+#origin {
+  margin: -6px 0 18px;
+  font-size: 16px;
+  font-weight: 650;
+}
 #input {
   border: var(--line);
   padding: 14px;

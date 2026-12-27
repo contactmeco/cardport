@@ -11,7 +11,7 @@ const text = async (name) =>
   (await file(name)).toString("utf8").replaceAll("\r\n", "\n")
 const sha = (source) => createHash("sha256").update(source).digest("base64")
 
-export async function buildPage() {
+async function buildAssets() {
   const font = "node_modules/@fontsource-variable/archivo/"
   const data = (
     await file(font + "files/archivo-latin-standard-normal.woff2")
@@ -46,17 +46,59 @@ export async function buildPage() {
     .join("\n\n")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
+  return { template: await text("index.html"), script, css, licences }
+}
+
+function render({ template, script, css, licences }, extension = false) {
   const values = {
-    JS: script,
     CSS: css,
-    JS_HASH: sha(script),
     CSS_HASH: sha(css),
     LICENSES: licences,
+    SCRIPT: extension
+      ? '<script src="app.js"></script>'
+      : "<script>" + script + "</script>",
+    POLICY: extension
+      ? "script-src 'self'; connect-src 'none'"
+      : "script-src 'sha256-" +
+        sha(script) +
+        "'; connect-src https://api.firecrawl.dev/v2/scrape https://api.exa.ai/contents",
   }
-  return (await text("index.html")).replace(
-    /__([A-Z_]+)__/g,
-    (_, key) => values[key]
-  )
+  return template.replace(/__([A-Z_]+)__/g, (_, key) => values[key])
+}
+
+export async function buildPage() {
+  return render(await buildAssets())
+}
+
+const zip = (files) => zipSync(files, { level: 9, mtime: new Date(2000, 0, 1) })
+
+export async function extensionZip(assets) {
+  assets ??= await buildAssets()
+  const manifest = {
+    manifest_version: 3,
+    name: "CardPort",
+    description:
+      "Review and export public links and contact details from the page you open.",
+    version: JSON.parse(await text("package.json")).version,
+    icons: { 128: "icon.png" },
+    permissions: ["activeTab", "scripting"],
+    action: {
+      default_title: "Import this page into CardPort",
+      default_icon: "icon.png",
+    },
+    background: { service_worker: "extension.mjs", type: "module" },
+    content_security_policy: {
+      extension_pages:
+        "script-src 'self'; object-src 'none'; connect-src 'none'",
+    },
+  }
+  return zip({
+    "manifest.json": Buffer.from(JSON.stringify(manifest, null, 2)),
+    "app.js": Buffer.from(assets.script),
+    "index.html": Buffer.from(render(assets, true)),
+    "extension.mjs": await file("extension.mjs"),
+    "icon.png": await file("icon.png"),
+  })
 }
 
 // Explicit allowlist. Never copy the host project's files, credentials,
@@ -71,6 +113,12 @@ export async function sourceZip() {
     "core.mjs",
     "core.d.mts",
     "cli.mjs",
+    "fetch-page.mjs",
+    "providers.mjs",
+    "web-reader.mjs",
+    "extension.mjs",
+    "capture.mjs",
+    "icon.png",
     "qr.mjs",
     "qr.d.mts",
     "app.mjs",
@@ -85,7 +133,7 @@ export async function sourceZip() {
   for (const name of files) {
     archive["cardport/" + name] = await file(name)
   }
-  return zipSync(archive, { level: 9, mtime: new Date(2000, 0, 1) })
+  return zip(archive)
 }
 
 if (
@@ -96,10 +144,14 @@ if (
     ? resolve(process.argv[2])
     : resolve(root, "dist")
   if (directory === root) throw new Error("Choose a separate output directory.")
-  const html = await buildPage()
-  const zip = await sourceZip()
+  const assets = await buildAssets()
+  const source = await sourceZip()
+  const extension = await extensionZip(assets)
   await mkdir(directory, { recursive: true })
-  await writeFile(resolve(directory, "index.html"), html)
-  await writeFile(resolve(directory, "cardport-source.zip"), zip)
-  console.log("Wrote index.html and cardport-source.zip to " + directory)
+  await writeFile(resolve(directory, "index.html"), render(assets))
+  await writeFile(resolve(directory, "cardport-source.zip"), source)
+  await writeFile(resolve(directory, "cardport-extension.zip"), extension)
+  console.log(
+    "Wrote the single-file app, extension and source archives to " + directory
+  )
 }
