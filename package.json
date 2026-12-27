@@ -1,0 +1,35 @@
+{
+  "name": "cardport",
+  "version": "1.0.0",
+  "description": "Move your own links and contact cards between apps, entirely on your device.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Contactme Limited",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/contactmeco/cardport.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": "./core.mjs",
+    "./qr": "./qr.mjs"
+  },
+  "bin": {
+    "cardport": "./cli.mjs"
+  },
+  "scripts": {
+    "build": "node make-distribution.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "6.0.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4"
+  }
+}

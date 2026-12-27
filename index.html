@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__JS_HASH__'; style-src 'sha256-__CSS_HASH__'; font-src data:; img-src data: blob:; form-action 'none'; base-uri 'none'">
+  <meta name="theme-color" content="#fffaf1">
+  <meta name="description" content="Take your own links and contacts with you. Convert copied pages, exports and QR codes to CSV, vCard, JSON or HTML, entirely on your device.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='1' y='5' width='38' height='30' rx='5' fill='%23e8502f'/%3E%3Cpath d='M7 20h23m-9-9 9 9-9 9' fill='none' stroke='black' stroke-width='5'/%3E%3C/svg%3E">
+  <title>CardPort — Move your links and contacts</title>
+  <style>__CSS__</style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="forward" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+    <symbol id="save" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></symbol>
+    <symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg aria-hidden="true" viewBox="0 0 48 42" fill="none" stroke="currentColor" stroke-width="3">
+          <rect x="2" y="8" width="36" height="27" rx="3" fill="#ffc6b8" transform="rotate(-13 20 21)"/>
+          <rect x="9" y="12" width="37" height="27" rx="3" fill="#e8502f"/>
+          <path d="M16 25h22m-8-8 8 8-8 8" stroke-width="4"/>
+        </svg>
+        CardPort
+      </div>
+      <nav aria-label="Downloads">
+        <a id="source" href="./cardport-source.zip" download="cardport-source.zip" rel="noreferrer">Source<span class="extra"> code</span></a>
+        <a id="offline" class="button light compact" href="./index.html" download="cardport.html">
+          <svg class="icon" aria-hidden="true"><use href="#save"/></svg>
+          <span><span class="extra">Download </span>offline app</span>
+        </a>
+        <span id="local" hidden>Offline copy</span>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <ol id="steps" aria-label="Import progress">
+      <li aria-current="step"><span>1</span> Import</li>
+      <li><span>2</span> Review</li>
+      <li><span>3</span> Export</li>
+    </ol>
+    <noscript>Enable JavaScript in your browser to run this local tool.</noscript>
+    <section id="start" class="split">
+      <div class="intro">
+        <h1 tabindex="-1">Move your links <br>&amp; contacts.</h1>
+        <p>Bring your own page from Linktree, Popl or another app. Pick what to keep and save it as CSV, vCard, JSON or HTML.</p>
+        <svg class="illustration" viewBox="0 0 450 165" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" aria-hidden="true">
+          <g transform="rotate(-12 93 80)">
+            <rect x="24" y="21" width="150" height="98" rx="9" fill="#ffc6b8"/>
+            <rect x="35" y="33" width="150" height="98" rx="9" fill="#e8502f"/>
+          </g>
+          <g transform="rotate(5 113 90)">
+            <rect x="44" y="49" width="150" height="96" rx="9" fill="#fff"/>
+            <circle cx="85" cy="98" r="26" fill="#ffc6b8"/>
+            <circle cx="85" cy="91" r="8" fill="currentColor"/>
+            <path d="M69 117a16 16 0 0 1 32 0q-16 13-32 0" fill="currentColor"/>
+            <path d="M123 86h54m-54 13h36m-36 13h47" stroke-width="6"/>
+          </g>
+          <path d="M211 80q36-30 73-9l-9-26 37 36-54 10 24-20" stroke-width="4" fill="currentColor"/>
+          <g transform="rotate(9 380 87)">
+            <path d="M330 34h67l31 31v72q0 7-7 7h-91q-7 0-7-7V41q0-7 7-7Z" fill="#000" transform="translate(4 4)"/>
+            <path d="M330 34h67l31 31v72q0 7-7 7h-91q-7 0-7-7V41q0-7 7-7Z" fill="#e8502f"/>
+            <path d="M397 34v31h31" fill="#ffc6b8"/>
+            <path d="m352 96 17 17 30-34" stroke-width="9"/>
+          </g>
+          <path d="M219 6q0 17 18 17-18 0-18 18 0-18-18-18 18 0 18-17Zm68 101q0 21 22 21-22 0-22 22 0-22-22-22 22 0 22-21Z" fill="#ffc6b8"/>
+        </svg>
+        <p class="privacy"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg> Runs on your device. No sign-in or uploads.</p>
+      </div>
+      <div class="paper input-panel">
+        <div class="line">
+          <label for="input">Paste links or text</label>
+          <button id="example" class="plain" type="button">Try an example</button>
+        </div>
+        <textarea id="input" rows="4" autocomplete="off" spellcheck="false" placeholder="https://example.com&#10;https://example.com/podcast" aria-describedby="paste-help"></textarea>
+        <p id="paste-help" class="hint">Copy the buttons on your own page, or paste their destinations. A profile URL imports just that link.</p>
+        <div id="clipboard" hidden>
+          <p class="hint" id="clipboard-message"></p>
+          <button id="use-buttons" type="button" class="plain">Use the links behind the buttons</button>
+        </div>
+        <button id="review-text" class="button" type="button">Review text <svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
+        <div class="divider">or</div>
+        <input id="picker" hidden type="file">
+        <button id="choose" type="button" aria-describedby="formats">
+          <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+            <path d="M2 24V6h10l4 5h12v13Z" fill="#ffc6b8"/>
+            <path d="M2 26l4-11h24l-4 11Z" fill="#e8502f"/>
+          </svg>
+          <span><strong>Choose a file</strong><span class="extra"> or drop it here</span></span>
+          <span class="hint" id="formats">CSV, vCard, JSON, HTML, TXT <span>(2 MB)</span><br>QR image in PNG, JPG or WebP <span>(10 MB)</span></span>
+        </button>
+        <div role="status" class="notice" id="import-status"></div>
+      </div>
+    </section>
+    <section id="review" hidden>
+      <div class="line section-top">
+        <h1 tabindex="-1">Choose what to keep.</h1>
+        <button class="plain reset" type="button">Start over</button>
+      </div>
+      <div class="notice" id="warnings" role="status"></div>
+      <div class="batch" id="batch" hidden>
+        <details id="card-chooser">
+          <summary id="current-card"></summary>
+          <div class="choose-list">
+            <label for="find-card">Find a card</label>
+            <input type="search" id="find-card" autocomplete="off" spellcheck="false" placeholder="Name, company or email">
+            <p class="hint">Tick the cards to include. Choose a name to edit that card.</p>
+            <div id="cards"></div>
+            <p hidden id="no-cards" role="status">No matching cards.</p>
+          </div>
+        </details>
+        <label><input id="include-card" type="checkbox"> Include this card</label>
+        <div class="line">
+          <button id="all" type="button" class="plain">Select all</button>
+          <button id="none" type="button" class="plain">Clear selection</button>
+        </div>
+      </div>
+      <div class="edit-grid">
+        <details class="paper" id="details">
+          <summary>Card details</summary>
+          <p class="hint">Clear any field you want to leave out.</p>
+          <div id="fields"></div>
+        </details>
+        <div class="paper">
+          <div class="line">
+            <h2>Links</h2>
+            <button id="add" class="plain" type="button">+ Add link</button>
+          </div>
+          <p class="hint">Untick links to leave them out. Use the arrows to change their order.</p>
+          <div class="line" id="bulk-links" hidden>
+            <button class="plain" id="include-links" type="button">Keep all links</button>
+            <button class="plain" id="exclude-links" type="button">Untick all links</button>
+          </div>
+          <p id="no-links">No links on this card.</p>
+          <div id="links"></div>
+        </div>
+      </div>
+      <div class="continue">
+        <p id="summary" role="status"></p>
+        <button id="continue" type="button" class="button">Choose export <svg class="icon" aria-hidden="true"><use href="#forward"/></svg></button>
+        <p role="alert" id="invalid"></p>
+      </div>
+    </section>
+    <section id="export" hidden>
+      <div class="line section-top">
+        <h1 tabindex="-1">Take your data.</h1>
+        <button type="button" class="plain reset">Start over</button>
+      </div>
+      <div class="edit-grid">
+        <div class="paper">
+          <fieldset>
+            <legend>Choose a format</legend>
+            <div id="formats-list"></div>
+          </fieldset>
+          <button id="back" type="button" class="plain">← Back to review</button>
+        </div>
+        <div>
+          <div class="paper summary">
+            <h2 id="result"></h2>
+            <p id="risk"></p>
+            <details id="preview">
+              <summary>Preview file contents</summary>
+              <textarea id="contents" aria-label="Exported file contents" readonly spellcheck="false" rows="7"></textarea>
+            </details>
+            <button id="download" type="button" class="button">
+              <svg class="icon" aria-hidden="true"><use href="#save"/></svg>
+              <span></span>
+            </button>
+            <div id="download-status" role="status" class="notice"></div>
+          </div>
+          <details class="handoff" id="handoff">
+            <summary>Move links to Contact Me</summary>
+            <p>Check these links, labels and headings for private details, including codes in URLs. Copy only what you want to publish.</p>
+            <textarea readonly id="public-links" rows="4" aria-label="Links to copy" spellcheck="false"></textarea>
+            <div class="line">
+              <button id="copy" class="button compact" type="button">Copy links</button>
+              <a href="https://contactme.co/new" target="_blank" rel="noopener noreferrer" id="switch">Open Contact Me <svg class="icon" aria-hidden="true"><use href="#open"/></svg></a>
+            </div>
+            <div id="copy-status" role="status" class="notice"></div>
+            <p class="hint" id="handoff-help">Start a page and add each address manually. You can also copy this CSV for any compatible importer. Nothing is sent automatically.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <span>Free and open source by <a href="https://contactme.co/" target="_blank" rel="noopener noreferrer">Contact Me</a></span>
+    <div class="line">
+      <button class="plain" type="button" id="about">How it works</button>
+      <button class="plain" type="button" id="license">Licences</button>
+    </div>
+  </footer>
+  <dialog id="info" aria-labelledby="info-title">
+    <div class="line">
+      <h2 id="info-title"></h2>
+      <button id="close" class="plain" type="button" autofocus>Close</button>
+    </div>
+    <section id="help" hidden>
+      <h3>Moving your own page</h3>
+      <p>Select the buttons on your page and copy them. Paste here and choose to use their links if your browser includes the destinations. Or save the page as HTML and choose that file. Check for missing buttons, redirects and links to the old service.</p>
+      <h3>Contacts and QR codes</h3>
+      <p>Use an export you have permission to move. Choose a UTF-8 file with up to 500 cards, or paste a screenshot of one QR code. A QR code that points to a website gives you only that address.</p>
+      <h3>Where your data goes</h3>
+      <p>CardPort never visits your links, uploads your files or records analytics. It keeps this session in memory. Download your work before closing the tab. Start over to clear the draft. Your downloads and clipboard stay under your control.</p>
+    </section>
+    <pre id="notices" hidden>__LICENSES__</pre>
+  </dialog>
+  <dialog id="reset" aria-labelledby="reset-title">
+    <h2 id="reset-title">Clear your draft?</h2>
+    <p>This removes the imported data and edits from this tab. Your files and clipboard stay as they are.</p>
+    <div class="line">
+      <button id="cancel" type="button" class="plain" autofocus>Keep editing</button>
+      <button id="clear" type="button" class="button compact">Clear draft</button>
+    </div>
+  </dialog>
+  <template id="link-template">
+    <div class="link">
+      <div class="line">
+        <label><input type="checkbox" class="include"> <span></span></label>
+        <div class="reorder">
+          <button type="button" class="move-up" aria-label="Move link up"><svg class="icon" aria-hidden="true"><use href="#up"/></svg></button>
+          <button type="button" class="move-down" aria-label="Move link down"><svg class="icon" aria-hidden="true"><use href="#up"/></svg></button>
+        </div>
+      </div>
+      <div class="pair">
+        <label>Label<input type="text" autocomplete="off" class="label"></label>
+        <label>Group (optional)<input type="text" autocomplete="off" class="heading"></label>
+      </div>
+      <label>URL<input type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" class="href"></label>
+    </div>
+  </template>
+  <script>__JS__</script>
+</body>
+</html>
